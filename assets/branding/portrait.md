@@ -1,0 +1,5 @@
+# Priya Raman
+
+Built-in ImageGen. References: Product Manager, Game Producer and Game QA.
+
+Create one square C-Sweet directory portrait of Priya Raman, a fictional South Asian CFO in her mid-40s. Use the attached Product Manager, Game Producer, and QA portraits as the art direction: same polished three-dimensional character rendering, adult proportions, smooth matte sculpted cheeks, expressive almond-shaped brown eyes with visible irises, and hair modeled in flowing ribbons. Give Priya side-parted dark hair with a restrained silver streak swept into a low bun, a charcoal tailored jacket and a deep teal blouse. Clear unmarked forehead. Match the reference camera distance: full head with a little space above, shoulders and upper chest, gentle direct gaze, subtle smile, soft frontal studio light, single muted sage backdrop. Match the Product Manager's degree of stylization, fine woven fabric detail and soft shadows. No text, props, freckles, facial markings, bead eyes, visible fingerprints, seams or toy proportions.

@@ -1,0 +1,223 @@
+{
+  "$schema": "https://raw.githubusercontent.com/CrosswiredStudios/CSweet.Agent.Sdk/main/schemas/csweet-plugin.v2.schema.json",
+  "manifestVersion": "2.0",
+  "kind": "agent",
+  "rolePolicy": {
+    "baseType": "manager",
+    "profile": "manager.v1",
+    "declaredRoleKeys": [
+      "manager",
+      "chief-financial-officer"
+    ],
+    "specializationKeys": [
+      "financial-operations"
+    ]
+  },
+  "id": "com.csweet.chief-financial-officer",
+  "name": "Priya Raman",
+  "version": "0.3.0",
+  "publisher": {
+    "id": "com.csweet",
+    "name": "C-Sweet"
+  },
+  "runtime": {
+    "type": "dotnet-project",
+    "projectPath": "src/CSweet.Agent.ChiefFinancialOfficer/CSweet.Agent.ChiefFinancialOfficer.csproj",
+    "targetFramework": "net10.0",
+    "defaultActivationMode": "OnDemand",
+    "defaultTickFrequencySeconds": 300,
+    "supportsMultipleInstallations": true,
+    "maximumConcurrentJobs": 1
+  },
+  "protocol": {
+    "minimumVersion": "2.0",
+    "maximumVersion": "2.x"
+  },
+  "provides": [
+    {
+      "name": "assistant.converse.v1",
+      "description": "Speak privately with the Chief Financial Officer about budgets and financial reports.",
+      "inputSchema": {
+        "type": "object",
+        "additionalProperties": true
+      },
+      "outputSchema": {
+        "type": "object",
+        "additionalProperties": true
+      },
+      "executionTimeoutSeconds": 120,
+      "idempotency": "work-item"
+    },
+    {
+      "name": "agent.configuration.describe.v1",
+      "description": "Describe or update company-approved reasoning settings through native configuration controls.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {},
+        "additionalProperties": false
+      },
+      "outputSchema": {
+        "type": "object",
+        "additionalProperties": true
+      },
+      "executionTimeoutSeconds": 30,
+      "idempotency": "work-item",
+      "riskClass": "standard"
+    },
+    {
+      "name": "agent.configuration.update.v1",
+      "description": "Describe or update company-approved reasoning settings through native configuration controls.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "settings": {
+            "type": "object",
+            "additionalProperties": true
+          }
+        },
+        "required": [
+          "settings"
+        ],
+        "additionalProperties": false
+      },
+      "outputSchema": {
+        "type": "object",
+        "additionalProperties": true
+      },
+      "executionTimeoutSeconds": 30,
+      "idempotency": "work-item",
+      "riskClass": "standard"
+    }
+  ],
+  "requires": [
+    {
+      "name": "platform.finance-profile.read.v1",
+      "scope": "organization",
+      "purpose": "Read the appointed business budgets, usage and funding alerts.",
+      "modelVisible": false
+    },
+    {
+      "name": "platform.approval.propose.v1",
+      "scope": "organization",
+      "purpose": "Submit budget changes for CEO review.",
+      "modelVisible": false
+    },
+    {
+      "name": "communication.chat.read.v1",
+      "scope": "organization",
+      "purpose": "Verify private executive chat membership.",
+      "modelVisible": false
+    },
+    {
+      "name": "communication.message.send.v1",
+      "scope": "organization",
+      "purpose": "Deliver reports and funding alerts.",
+      "modelVisible": false
+    },
+    {
+      "name": "communication.chat.create.v1",
+      "scope": "organization",
+      "purpose": "Contact the current CEO privately.",
+      "modelVisible": false
+    },
+    {
+      "name": "work.calendar.read.v1",
+      "scope": "organization",
+      "purpose": "Verify report series and time zone.",
+      "modelVisible": false
+    },
+    {
+      "name": "work.calendar.create.v1",
+      "scope": "organization",
+      "purpose": "Schedule recurring financial reports.",
+      "modelVisible": false
+    },
+    {
+      "name": "platform.agent-operating-state.read.v1",
+      "scope": "organization",
+      "purpose": "Verify report recipients and formats.",
+      "modelVisible": false
+    },
+    {
+      "name": "platform.agent-operating-state.write.v1",
+      "scope": "organization",
+      "purpose": "Retain report instructions.",
+      "modelVisible": false
+    },
+    {
+      "name": "platform.artifact.create.v1",
+      "scope": "organization",
+      "purpose": "Create financial report documents.",
+      "modelVisible": false
+    },
+    {
+      "name": "platform.llm.chat-stream.v1",
+      "scope": "organization",
+      "purpose": "Explain reported figures in conversation.",
+      "modelVisible": false
+    }
+  ],
+  "events": {
+    "subscribes": [
+      "com.csweet.user.message.received.v1",
+      "com.csweet.calendar.reminder-due.v1",
+      "com.csweet.finance.attention-required.v1",
+      "com.csweet.agent.attention.review-due.v1"
+    ]
+  },
+  "configuration": [
+    {
+      "key": "llmProviderId",
+      "type": "provider",
+      "label": "Reasoning service",
+      "required": false,
+      "secret": false,
+      "description": "Company-approved reasoning for delegation and tracking."
+    },
+    {
+      "key": "llmModel",
+      "type": "model",
+      "label": "Reasoning model",
+      "required": false,
+      "secret": false,
+      "description": "Company-approved reasoning for delegation and tracking."
+    }
+  ],
+  "credentials": [],
+  "webAccess": {
+    "mode": "None",
+    "rules": []
+  },
+  "ui": [],
+  "catalog": {
+    "summary": "Explains AI spending, prepares financial reports and proposes budget changes for CEO approval.",
+    "longDescription": "Priya reviews business and project funding, highlights blocked work, and delivers reports to the CEO on request or on a schedule.",
+    "imageUrl": "https://raw.githubusercontent.com/CrosswiredStudios/CSweet.Agent.ChiefFinancialOfficer/main/assets/branding/portrait-v1.jpg",
+    "companyLogoUrl": null,
+    "accentColor": "#23635F",
+    "category": "Leadership",
+    "role": {
+      "key": "chief-financial-officer",
+      "name": "Chief Financial Officer"
+    },
+    "license": {
+      "spdxId": "MIT"
+    },
+    "iconUrls": [],
+    "roleAliases": [
+      "CFO",
+      "Finance Lead",
+      "Financial Controller",
+      "finance-lead",
+      "financial-controller"
+    ],
+    "keywords": [
+      "finance",
+      "financial",
+      "budget",
+      "reporting",
+      "inference"
+    ],
+    "documentationUrl": "README.md"
+  }
+}
