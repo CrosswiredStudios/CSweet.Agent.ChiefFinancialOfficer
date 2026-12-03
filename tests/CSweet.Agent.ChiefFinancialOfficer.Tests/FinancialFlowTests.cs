@@ -17,6 +17,8 @@ public class FinancialFlowTests
     private bool isCeo = true, direct = true;
     private CalendarEventView? series;
     private Guid? alert;
+    private bool supportsEmployeeBudgets = true;
+    private int basicBriefingReads;
     private CommunicationChat Chat() => new(chatId, "Private", null, direct, true, false, false, now,
         [new(self, "Priya", "Agent", "Employee"), new(owner, "Owner", "Human", "Employee")], null, null, 0);
     private AgentTestHost Host() => new(new FinancialOfficer(), platform, new(self.ToString(), "Priya", null, "CFO", null, [], null, null, null));
@@ -28,6 +30,14 @@ public class FinancialFlowTests
         platform.RegisterCapability<JsonElement,object>(PlatformCapabilities.FinanceProfileRead, (r,_) =>
         {
             Assert.True(r.GetProperty("financialBriefing").GetBoolean());
+            if (r.TryGetProperty("employeeBudgets", out var employeeBudgets))
+            {
+                Assert.True(employeeBudgets.GetBoolean());
+                if (!supportsEmployeeBudgets)
+                    throw new PlatformCapabilityException(PlatformCapabilities.FinanceProfileRead, PlatformCapabilityErrorCode.ValidationFailed,
+                        "JSON Schema validation failed: $.employeeBudgets is not allowed.");
+            }
+            else basicBriefingReads++;
             var alerts = alert.HasValue ? new[] { new { id = alert.Value, title = "Provider limit", body = "Review funding", createdAt = now } } : [];
             return Task.FromResult<object>(new { asOf = now, usageSince = now.AddDays(-30), budget = new {
                 canPropose = true, scopes = new[] { new { projectId = (Guid?)null, name = "Company", ceilingUsd = 50m, revision = 1, heldUsd = 2m, settledUsd = 8m, waiting = 0 },
@@ -119,9 +129,12 @@ public class FinancialFlowTests
         Assert.Equal(id, JsonSerializer.Deserialize<JsonElement>(proposal.PayloadJson).GetProperty("sourceTurnId").GetGuid());
     }
 
-    [Fact]
-    public async Task ExecutiveProjectDirectionSurvivesReplayAsOneProposal()
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task ExecutiveProjectDirectionSurvivesReplayAsOneProposal(bool employeeBudgetSupport)
     {
+        supportsEmployeeBudgets = employeeBudgetSupport;
         var id = Guid.NewGuid();
         await Turn("Set the Atlas project budget to $25", id);
         await Turn("Set the Atlas project budget to $25", id);
@@ -131,6 +144,7 @@ public class FinancialFlowTests
         Assert.Equal(project, change.GetProperty("projectId").GetGuid());
         Assert.Equal(3, change.GetProperty("expectedRevision").GetInt64());
         Assert.Equal(25m, change.GetProperty("ceilingUsd").GetDecimal());
+        Assert.Equal(employeeBudgetSupport ? 0 : 2, basicBriefingReads);
     }
 
     [Theory]

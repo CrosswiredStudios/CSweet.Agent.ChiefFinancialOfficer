@@ -11,14 +11,29 @@ public sealed partial class FinancialOfficer : CSweetAgentBase
     public const string PrimaryCapability = "assistant.converse.v1";
     internal const string AttentionEvent = "com.csweet.finance.attention-required.v1";
     public override string AgentId => "com.csweet.chief-financial-officer";
-    public override string Version => "0.3.0";
+    public override string Version => "0.3.1";
 
     protected override AgentConfigurationBuilder Configure(AgentConfigurationBuilder builder) => builder
         .LlmProvider("llmProviderId", "Reasoning service", required: false)
         .LlmModel("llmModel", "Reasoning model", "llmProviderId", required: false);
 
-    private static Task<Briefing> ReadAsync(AgentRuntimeContext c, CancellationToken ct, Guid? alertId = null) =>
-        c.Platform.InvokeAsync<object, Briefing>(PlatformCapabilities.FinanceProfileRead, alertId.HasValue ? new { financialBriefing = true, employeeBudgets = true, alertId } : new { financialBriefing = true, employeeBudgets = true }, ct);
+    private static async Task<Briefing> ReadAsync(AgentRuntimeContext c, CancellationToken ct,
+        Guid? alertId = null, Guid? afterAlertId = null)
+    {
+        var request = new Dictionary<string, object> { ["financialBriefing"] = true, ["employeeBudgets"] = true };
+        if (alertId.HasValue) request["alertId"] = alertId.Value;
+        if (afterAlertId.HasValue) request["afterAlertId"] = afterAlertId.Value;
+        try
+        {
+            return await c.Platform.InvokeAsync<object, Briefing>(PlatformCapabilities.FinanceProfileRead, request, ct);
+        }
+        catch (PlatformCapabilityException error) when (error.Code == PlatformCapabilityErrorCode.ValidationFailed)
+        {
+            // Earlier Headquarters versions only accept business and project briefing requests.
+            request.Remove("employeeBudgets");
+            return await c.Platform.InvokeAsync<object, Briefing>(PlatformCapabilities.FinanceProfileRead, request, ct);
+        }
+    }
 
     public override async Task HandleEventAsync(AgentEventEnvelope message, AgentRuntimeContext c, CancellationToken ct)
     {

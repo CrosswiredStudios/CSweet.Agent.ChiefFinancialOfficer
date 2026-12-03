@@ -93,9 +93,7 @@ public sealed partial class FinancialOfficer
     {
         const string key = "cfo.alerts.cursor";
         var cursor = await c.Platform.ReadOperatingStateAsync<InboxCursor>(key, ct);
-        var briefing = cursor == null ? await ReadAsync(c, ct) :
-            await c.Platform.InvokeAsync<object, Briefing>(PlatformCapabilities.FinanceProfileRead,
-                new { financialBriefing = true, employeeBudgets = true, afterAlertId = cursor.Payload.LastAlertId }, ct);
+        var briefing = await ReadAsync(c, ct, afterAlertId: cursor?.Payload.LastAlertId);
         if (briefing.Alerts.Count == 0 || briefing.ExecutiveIds.Count == 0) return;
         await DeliverAlertsAsync(c, briefing, ct);
         var last = briefing.Alerts[^1].Id;
