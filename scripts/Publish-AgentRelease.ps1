@@ -12,6 +12,11 @@ $ErrorActionPreference = 'Stop'
 $PSNativeCommandUseErrorActionPreference = $false
 if ($Tag -ne "v$Version") { throw 'Release tag and version disagree.' }
 $notes = "releases/$Version.md"
+$manifest = Get-Content -LiteralPath 'csweet-plugin.json' -Raw | ConvertFrom-Json
+$role = [string]$manifest.catalog.role.name
+if ([string]::IsNullOrWhiteSpace($role) -or $manifest.version -cne $Version) {
+    throw 'Release requires a matching manifest version and catalog role.'
+}
 $expectedAssets = @($Bundle, "$Bundle.sha256") | ForEach-Object {
     $file = Get-Item -LiteralPath $_
     [pscustomobject]@{
@@ -80,7 +85,7 @@ for ($step = 1; $step -le ($MaximumAttempts * 4); $step++) {
         $flags = @()
         if ($Version.Contains('-')) { $flags = @('--prerelease') }
         $created = Invoke-ReleaseGh (@('release', 'create', $Tag, '--repo', $Repository,
-            '--target', $Target, '--title', "Chief of Staff $Version", '--notes-file', $notes, '--draft') + $flags)
+            '--target', $Target, '--title', "$role $Version", '--notes-file', $notes, '--draft') + $flags)
         if ($created.ExitCode -ne 0) { Assert-RetryableFailure $created; $failed = $true }
     }
     elseif ($lookup.ExitCode -ne 0) { Assert-RetryableFailure $lookup; $failed = $true }

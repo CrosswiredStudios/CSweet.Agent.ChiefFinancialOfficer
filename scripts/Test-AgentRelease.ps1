@@ -14,7 +14,7 @@ try {
     }
     function Reply($Command, $Output, $Code = 0) { @{ Command = $Command; Output = $Output; Code = $Code } }
     function ReleaseJson($Draft, $Assets) {
-        @{ id = 101; tag_name = 'v1.0.0'; target_commitish = 'abc123'; name = 'Chief of Staff 1.0.0'; body = '# 1.0.0';
+        @{ id = 101; tag_name = 'v1.0.0'; target_commitish = 'abc123'; name = 'Test Role 1.0.0'; body = '# 1.0.0';
            prerelease = $false; draft = $Draft; assets = @($Assets); html_url = 'https://github.com/example/agent/releases/tag/v1.0.0' } | ConvertTo-Json -Depth 5 -Compress
     }
     $emptyDraft = ReleaseJson $true @()
@@ -31,6 +31,8 @@ try {
     }
     function Start-Sleep { param($Seconds) $global:csweetReleaseTestDelays.Add($Seconds) }
     function Run-Scenario($Name, $Responses, $ExpectedError = '', $Version = '1.0.0') {
+        @{ version = $Version; catalog = @{role = @{name = 'Test Role'}} } |
+            ConvertTo-Json -Depth 4 | Set-Content -LiteralPath 'csweet-plugin.json'
         $global:csweetReleaseTestReplies = [Collections.Generic.Queue[object]]::new()
         foreach ($response in $Responses) { $global:csweetReleaseTestReplies.Enqueue($response) }
         $global:csweetReleaseTestCalls = [Collections.Generic.List[string]]::new()
@@ -51,7 +53,7 @@ try {
     if ($global:csweetReleaseTestDelays.Count -ne 1 -or $global:csweetReleaseTestDelays[0] -ne 2) { throw 'Expected bounded retry delay.' }
 
     Run-Scenario 'Missing release creates a draft, uploads, verifies, then publishes' @(
-        (Reply 'api *' 'gh: Not Found (HTTP 404)' 1), (Reply 'api *--paginate --slurp' '[[]]'), (Reply 'release create *--draft*' 'created'),
+        (Reply 'api *' 'gh: Not Found (HTTP 404)' 1), (Reply 'api *--paginate --slurp' '[[]]'), (Reply 'release create *--title Test Role 1.0.0 --notes-file *--draft*' 'created'),
         (Reply 'api *' $emptyDraft),
         (Reply 'api --method POST https://uploads.github.com/repos/example/agent/releases/101/assets?name=agent.csab --header * --input *' 'uploaded'),
         (Reply 'api --method POST https://uploads.github.com/repos/example/agent/releases/101/assets?name=agent.csab.sha256 --header * --input *' 'uploaded'),

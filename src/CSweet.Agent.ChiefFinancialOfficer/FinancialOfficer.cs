@@ -11,7 +11,7 @@ public sealed partial class FinancialOfficer : CSweetAgentBase
     public const string PrimaryCapability = "assistant.converse.v1";
     internal const string AttentionEvent = "com.csweet.finance.attention-required.v1";
     public override string AgentId => "com.csweet.chief-financial-officer";
-    public override string Version => "0.6.0";
+    public override string Version => "0.6.1";
 
     protected override AgentConfigurationBuilder Configure(AgentConfigurationBuilder builder) => builder
         .LlmProvider("llmProviderId", "Reasoning service", required: false)
