@@ -11,7 +11,7 @@ public sealed partial class FinancialOfficer : CSweetAgentBase
     public const string PrimaryCapability = "assistant.converse.v1";
     internal const string AttentionEvent = "com.csweet.finance.attention-required.v1";
     public override string AgentId => "com.csweet.chief-financial-officer";
-    public override string Version => "0.3.1";
+    public override string Version => "0.6.0";
 
     protected override AgentConfigurationBuilder Configure(AgentConfigurationBuilder builder) => builder
         .LlmProvider("llmProviderId", "Reasoning service", required: false)
@@ -66,8 +66,19 @@ public sealed partial class FinancialOfficer : CSweetAgentBase
         }
         try
         {
-            var briefing = await ReadAsync(c, ct);
+            if (Regex.IsMatch(turn.Message, @"aHR0cHM6Ly9(?:icmlkZ2Uuc2ltcGxlZmlu|iZXRhLWJyaWRnZS5zaW1wbGVmaW4)|https://\S+@(?:beta-)?bridge\.simplefin\.org", RegexOptions.IgnoreCase))
+            {
+                await writer.CommitAsync("Disable the exposed token in SimpleFIN and create a fresh one. " + Setup, ct);
+                return;
+            }
             var text = turn.Message.Trim();
+            if (text.StartsWith("finance.evidence.v1 ", StringComparison.Ordinal) &&
+                chat.Participants.Single(x => x.OrganizationUserId == sender).EmployeeType == "Agent")
+            {
+                await writer.CommitAsync(await ReviewAsync(text, sender, self, chatId, message.OccurredAt, c, ct), ct);
+                return;
+            }
+            var briefing = await ReadAsync(c, ct);
             string answer;
             if (!briefing.ExecutiveIds.Contains(sender))
             {
@@ -100,6 +111,28 @@ public sealed partial class FinancialOfficer : CSweetAgentBase
         DateTimeOffset received, Guid chat, Guid executive, Briefing briefing, CancellationToken ct)
     {
         var text = turn.Message.Trim();
+        if (text.StartsWith("finance posting ", StringComparison.OrdinalIgnoreCase))
+        {
+            if (text.Split(' ') is not [_, _, var snapshot, var reference] || !Guid.TryParseExact(snapshot, "N", out var revision) ||
+                revision == Guid.Empty || !Regex.IsMatch(reference, "^[0-9a-fA-F]{64}$"))
+                return "Select a posting again in Finance.";
+            return await BankReportAsync("", false, chat, executive, $"turn:{turn.TurnId:N}", briefing.AsOf, c, ct,
+                expected: revision, reference: reference.ToUpperInvariant());
+        }
+        if (BankIntent().IsMatch(text) && !BudgetIntent().IsMatch(text) &&
+            !Regex.IsMatch(text, @"\b(inference|token credits?|budget)\b", RegexOptions.IgnoreCase))
+        {
+            if (Regex.IsMatch(text, @"\b(connect|link|setup|disconnect|revoke|token|refresh)\b", RegexOptions.IgnoreCase))
+                return Setup;
+            if (Regex.IsMatch(text, @"^(please )?(send (?:\$|money)|pay|transfer|wire|move|withdraw)\b", RegexOptions.IgnoreCase) &&
+                !Regex.IsMatch(text, @"\b(report|summary|briefing|statement|document)\b", RegexOptions.IgnoreCase))
+                return "Bank access is read-only. I can review balances and posted transactions.";
+            var period = BankPeriod(text);
+            if (period is null) return "Choose this month, last month or the last 7, 30 or 60 days. The bank feed covers recent history only.";
+            if (Regex.IsMatch(text, @"\b(every|recurring|schedule)\b|\b(daily|weekly|monthly)\b.*\bat\b", RegexOptions.IgnoreCase))
+                return await ScheduleAsync(text, received, turn.TurnId, chat, executive, c, ct, period);
+            return await BankReportAsync(period, DocumentRequested(text), chat, executive, $"turn:{turn.TurnId:N}", briefing.AsOf, c, ct);
+        }
         if (ScheduleIntent().IsMatch(text) && Regex.IsMatch(text, @"\b(report|summary|briefing)\b", RegexOptions.IgnoreCase)) return await ScheduleAsync(text, received, turn.TurnId, chat, executive, c, ct);
         var recheck = Regex.Match(text, @"^(?:please\s+)?recheck\s+hold\s+([0-9a-f-]{36})[.!]?$", RegexOptions.IgnoreCase);
         if (recheck.Success && Guid.TryParse(recheck.Groups[1].Value, out var holdId))

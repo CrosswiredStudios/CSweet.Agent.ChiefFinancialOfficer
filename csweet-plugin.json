@@ -15,7 +15,7 @@
   },
   "id": "com.csweet.chief-financial-officer",
   "name": "Priya Raman",
-  "version": "0.3.1",
+  "version": "0.6.0",
   "publisher": {
     "id": "com.csweet",
     "name": "C-Sweet"
@@ -93,7 +93,7 @@
     {
       "name": "platform.finance-profile.read.v1",
       "scope": "organization",
-      "purpose": "Read the appointed business budgets, usage and funding alerts.",
+      "purpose": "Read business budgets, usage, funding alerts and CEO-authorized bank data as appointed CFO.",
       "modelVisible": false
     },
     {
@@ -190,8 +190,8 @@
   },
   "ui": [],
   "catalog": {
-    "summary": "Explains AI spending, prepares financial reports and proposes budget changes for CEO approval.",
-    "longDescription": "Priya reviews business and project funding, highlights blocked work, and delivers reports to the CEO on request or on a schedule.",
+    "summary": "Reviews cash flow, bank balances and AI spending and proposes budgets for CEO approval.",
+    "longDescription": "Priya uses selected SimpleFIN accounts to explain cash trends, spending and runway. She reviews business and project funding and delivers reports to the CEO on request or on a schedule.",
     "imageUrl": "https://raw.githubusercontent.com/CrosswiredStudios/CSweet.Agent.ChiefFinancialOfficer/main/assets/branding/portrait-v1.jpg",
     "companyLogoUrl": null,
     "accentColor": "#23635F",
@@ -216,6 +216,8 @@
       "financial",
       "budget",
       "reporting",
+      "SimpleFIN",
+      "cash flow",
       "inference"
     ],
     "documentationUrl": "README.md"

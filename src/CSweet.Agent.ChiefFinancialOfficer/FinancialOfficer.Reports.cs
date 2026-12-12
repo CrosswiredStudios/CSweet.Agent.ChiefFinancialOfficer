@@ -9,7 +9,7 @@ public sealed partial class FinancialOfficer
 {
     private sealed record InboxCursor(Guid LastAlertId);
     private sealed record DeliveryReceipt(string Content);
-    private sealed record ReportSubscription(Guid ChatId, Guid Executive, bool Document);
+    private sealed record ReportSubscription(Guid ChatId, Guid Executive, bool Document, string? BankPeriod = null);
 
     private static async Task<string> ReportAsync(Briefing briefing, bool document, Guid chat,
         Guid executive, string key, AgentRuntimeContext c, CancellationToken ct)
@@ -22,8 +22,9 @@ public sealed partial class FinancialOfficer
     }
 
     private static async Task<string> ScheduleAsync(string text, DateTimeOffset received, Guid turn,
-        Guid chat, Guid executive, AgentRuntimeContext c, CancellationToken ct)
+        Guid chat, Guid executive, AgentRuntimeContext c, CancellationToken ct, string? bankPeriod = null)
     {
+        if (bankPeriod != null) text = Regex.Replace(text, @"\blast (?:month|\d+ days)\b", "", RegexOptions.IgnoreCase);
         var recurrence = Regex.Matches(text, @"\b(daily|weekly|monthly|every (?:day|week|month|monday|tuesday|wednesday|thursday|friday|saturday|sunday))\b", RegexOptions.IgnoreCase);
         var time = Regex.Match(text, @"\bat\s+(?<hour>\d{1,2})(?::(?<minute>[0-5]\d))?\s*(?<half>am|pm)?\b", RegexOptions.IgnoreCase);
         if (recurrence.Count != 1 || !time.Success || Regex.IsMatch(text, @"\b(cancel|stop|delete|except|until|starting|from|on the|last|second|third|first|UTC|GMT|EST|PST|EDT|PDT)\b", RegexOptions.IgnoreCase))
@@ -50,12 +51,13 @@ public sealed partial class FinancialOfficer
         if (local <= localNow) local = frequency switch { "Monthly" => local.AddMonths(1), "Weekly" => local.AddDays(7), _ => local.AddDays(1) };
         if (zone.IsInvalidTime(local) || zone.IsAmbiguousTime(local)) return "That time falls on a clock change. Please choose a different local time.";
         var doc = DocumentRequested(text);
-        var series = await c.Platform.Calendar.CreateAsync(new(new("Inference budget report", local, local.AddMinutes(5),
+        var title = bankPeriod == null ? "Inference budget report" : "Bank activity report";
+        var series = await c.Platform.Calendar.CreateAsync(new(new(title, local, local.AddMinutes(5),
             calendar.TimeZoneId, ReminderMinutes: [0], Recurrence: new(frequency)), $"cfo-schedule:{turn:N}"), ct);
         var stateKey = $"cfo.report.{series.Id:N}";
         await c.Platform.WriteOperatingStateAsync(new WriteAgentOperatingStateRequest<ReportSubscription>(stateKey,
-            "cfo.report", 1, "Active", new Dictionary<string,string>(), [], turn.ToString("N"), [], Guid.Empty,
-            new(chat, executive, doc), null, stateKey + ":create"), ct);
+            "cfo.report", 1, "Active", new Dictionary<string, string>(), [], turn.ToString("N"), [], Guid.Empty,
+            new(chat, executive, doc, bankPeriod), null, stateKey + ":create"), ct);
         return $"Scheduled a {frequency.ToLowerInvariant()} {(doc ? "document" : "text")} report starting {local:yyyy-MM-dd HH:mm} ({calendar.TimeZoneId}).";
     }
 
@@ -78,11 +80,23 @@ public sealed partial class FinancialOfficer
         var key = $"{reminder.EventId:N}:{reminder.Start.UtcTicks}";
         var receiptKey = $"cfo.delivery.{key.Replace(':', '.')}";
         var receipt = await c.Platform.ReadOperatingStateAsync<DeliveryReceipt>(receiptKey, ct);
+        if (s.BankPeriod != null)
+        {
+            if (receipt != null) return;
+            var report = await BankReportAsync(s.BankPeriod, s.Document, s.ChatId, s.Executive, key, briefing.AsOf, c, ct);
+            // The platform deduplicates sends across the send/receipt crash window. Keep bank
+            // content out of operating state and recheck live access on any unfinished attempt.
+            await c.Platform.Communication.SendMessageAsync(s.ChatId, report, $"cfo-deliver:{key}", ct);
+            await c.Platform.WriteOperatingStateAsync(new WriteAgentOperatingStateRequest<DeliveryReceipt>(receiptKey,
+                "cfo.delivery", 1, "Active", new Dictionary<string, string>(), [], reminder.EventId.ToString("N"), [],
+                Guid.Empty, new("Sent"), null, receiptKey), ct);
+            return;
+        }
         if (receipt == null)
         {
             var body = await ReportAsync(briefing, s.Document, s.ChatId, s.Executive, key, c, ct);
             receipt = await c.Platform.WriteOperatingStateAsync(new WriteAgentOperatingStateRequest<DeliveryReceipt>(receiptKey,
-                "cfo.delivery", 1, "Active", new Dictionary<string,string>(), [], reminder.EventId.ToString("N"), [],
+                "cfo.delivery", 1, "Active", new Dictionary<string, string>(), [], reminder.EventId.ToString("N"), [],
                 Guid.Empty, new(body), null, receiptKey), ct);
         }
         var result = receipt.Payload.Content;
@@ -98,7 +112,7 @@ public sealed partial class FinancialOfficer
         await DeliverAlertsAsync(c, briefing, ct);
         var last = briefing.Alerts[^1].Id;
         await c.Platform.WriteOperatingStateAsync(new WriteAgentOperatingStateRequest<InboxCursor>(key,
-            "cfo.alerts", 1, "Active", new Dictionary<string,string>(), [], last.ToString("N"), [], Guid.Empty,
+            "cfo.alerts", 1, "Active", new Dictionary<string, string>(), [], last.ToString("N"), [], Guid.Empty,
             new(last), cursor?.Revision, $"cursor:{last:N}"), ct);
     }
 
@@ -107,7 +121,7 @@ public sealed partial class FinancialOfficer
         foreach (var alert in briefing.Alerts)
         {
             foreach (var executive in briefing.ExecutiveIds)
-                await c.Platform.Communication.SendDirectMessageAsync(executive, $"{alert.Title}\n\n{alert.Body}\n\nReview funding in Approvals.",
+                await c.Platform.Communication.SendDirectMessageAsync(executive, $"{alert.Title}\n\n{alert.Body}\n\nReview in Approvals.",
                     $"cfo-alert:{alert.Id:N}:{executive:N}", ct);
         }
     }

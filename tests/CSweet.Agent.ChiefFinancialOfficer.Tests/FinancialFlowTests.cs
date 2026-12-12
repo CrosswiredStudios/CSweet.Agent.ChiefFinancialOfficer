@@ -6,7 +6,7 @@ using CSweet.WorkManagement.Contracts;
 namespace CSweet.Agent.ChiefFinancialOfficer.Tests;
 
 [Trait("Category", "AgentHarness")]
-public class FinancialFlowTests
+public partial class FinancialFlowTests
 {
     private readonly Guid self = Guid.NewGuid(), owner = Guid.NewGuid(), chatId = Guid.NewGuid(), project = Guid.NewGuid();
     private readonly DateTimeOffset now = new(2026, 12, 1, 12, 0, 0, TimeSpan.Zero);
@@ -14,13 +14,14 @@ public class FinancialFlowTests
     private readonly Dictionary<string, ApprovalProposalRequest> proposals = [];
     private readonly Dictionary<string, string> delivered = [];
     private readonly Dictionary<string, ArtifactDocument> documents = [];
-    private bool isCeo = true, direct = true;
+    private bool isCeo = true, direct = true, agentSender;
+    private readonly Guid executive = Guid.NewGuid();
     private CalendarEventView? series;
     private Guid? alert;
     private bool supportsEmployeeBudgets = true;
     private int basicBriefingReads;
     private CommunicationChat Chat() => new(chatId, "Private", null, direct, true, false, false, now,
-        [new(self, "Priya", "Agent", "Employee"), new(owner, "Owner", "Human", "Employee")], null, null, 0);
+        [new(self, "Priya", "Agent", "Employee"), new(owner, "Owner", agentSender ? "Agent" : "Human", "Employee")], null, null, 0);
     private AgentTestHost Host() => new(new FinancialOfficer(), platform, new(self.ToString(), "Priya", null, "CFO", null, [], null, null, null));
     public FinancialFlowTests()
     {
@@ -29,6 +30,13 @@ public class FinancialFlowTests
             Task.FromResult(new CommunicationHub(self, self, false, true, [Chat()])));
         platform.RegisterCapability<JsonElement,object>(PlatformCapabilities.FinanceProfileRead, (r,_) =>
         {
+            if (r.TryGetProperty("financeContacts", out var contacts))
+                return Task.FromResult<object>(new { officerId=self, reviewerId=isCeo ? owner : Guid.Empty, executiveIds=new[]{executive} });
+            if (r.TryGetProperty("bankActivity", out var bank))
+            {
+                Assert.True(bank.GetBoolean());
+                return Task.FromResult(BankPage(r));
+            }
             Assert.True(r.GetProperty("financialBriefing").GetBoolean());
             if (r.TryGetProperty("employeeBudgets", out var employeeBudgets))
             {
@@ -60,7 +68,8 @@ public class FinancialFlowTests
             var content = r.GetProperty("content").GetString()!;
             if (delivered.TryGetValue(key, out var previous)) Assert.Equal(previous, content);
             else delivered.Add(key, content);
-            return Task.FromResult(new CommunicationMessage(Guid.NewGuid(), 1, chatId, self, "Priya", "Agent", content, now));
+            return Task.FromResult(new CommunicationMessage(Guid.NewGuid(), 1, chatId, self, "Priya", "Agent", content, now)
+                { ChatTurnId = agentSender ? Guid.NewGuid() : null });
         });
         platform.RegisterCapability<CalendarQuery,BusinessCalendarView>(CalendarCapabilities.Read, (_,_) =>
             Task.FromResult(new BusinessCalendarView("UTC", 1, self, true, true, [], series == null ? [] :
@@ -69,9 +78,13 @@ public class FinancialFlowTests
             Task.FromResult(series ??= new(Guid.NewGuid(), 1, self, r.Event, false, true)));
         platform.RegisterCapability<CreateArtifactDocument,ArtifactDocument>(PlatformCapabilities.ArtifactCreate, (r,_) =>
         {
-            Assert.Contains("0.80 USD", r.Content);
-            Assert.Contains("Final provider usage is missing.", r.Content);
-            Assert.Equal(owner, r.StewardOrganizationUserId);
+            if (r.IdempotencyKey.StartsWith("cfo-bank:")) bankReport = r.Content;
+            else
+            {
+                Assert.Contains("0.80 USD", r.Content);
+                Assert.Contains("Final provider usage is missing.", r.Content);
+            }
+            Assert.Equal(agentSender ? executive : owner, r.StewardOrganizationUserId);
             Assert.Equal(chatId, r.OriginConversationId);
             return Task.FromResult(documents.TryGetValue(r.IdempotencyKey, out var existing) ? existing :
                 documents[r.IdempotencyKey] = new(Guid.NewGuid(), r.Title, r.DocumentType, "Draft", null, null, null, chatId, null, []));
