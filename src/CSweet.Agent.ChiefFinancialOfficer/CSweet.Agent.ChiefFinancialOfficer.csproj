@@ -1,10 +1,10 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
     <OutputType>Exe</OutputType>
-    <Version>0.6.1</Version>
+    <Version>0.7.0</Version>
   </PropertyGroup>
   <ItemGroup>
     <Content Include="../../csweet-plugin.json" Link="csweet-plugin.json" CopyToOutputDirectory="PreserveNewest" />
-    <PackageReference Include="CSweet.Agent.SDK" Version="5.56.0" />
+    <PackageReference Include="CSweet.Agent.SDK" Version="5.80.0" />
   </ItemGroup>
 </Project>
